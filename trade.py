@@ -141,8 +141,8 @@ if __name__ == "__main__":
         CREATE TABLE IF NOT EXISTS %s (
                 index_code VARCHAR(255),
                 name VARCHAR(255),
-                amount FLOAT,
-                change_pct DECIMAL(5, 2),
+                add_amount FLOAT,
+                add_change_pct DECIMAL(5, 2),
                 PRIMARY KEY (index_code)
             ) ENGINE = InnoDB;
         """%(five_time_table)
@@ -165,33 +165,24 @@ if __name__ == "__main__":
             cur_concept_hq = adata.stock.market.get_market_concept_current_east(index_code = bk_code)
             amount = f"{float(cur_concept_hq['amount'].iloc[0] / 100000000):.2f}"
             volume = f"{float(cur_concept_hq['volume'].iloc[0] / 100000000):.2f}"
-            pct = cur_concept_hq['change_pct'].iloc[0]
-            print(pct)
+            pct = float(cur_concept_hq['change_pct'].iloc[0])
 
-            # old amount
+            # get old amount and change_pct
             sql = f"SELECT * FROM {concept_table_name} WHERE index_code = '{bk_code}'"
             cursor.execute(sql)  # 执行SQL命令
-            res = cursor.fetchall()  # 从执行的查询中获取所有结果
-            print("add amount: ")
+            res = cursor.fetchall()  # 结果只有一行, 即 res[0]
             add_amount = float(amount) - res[0][2]
-            print(add_amount)
-            # print("add pct:")
-            # add_change_pct = float(cur_concept_hq['change_pct'].iloc[0]) - res[0][3]
-            before_change_pct = float(cur_concept_hq['change_pct'].iloc[0])
-            print(before_change_pct)
-            print(res[0][4])
+            add_change_pct = pct - float(res[0][4])
 
             # update concept_five_times
-            insert_data_query = f"INSERT INTO {five_time_table} (index_code, name, amount) VALUES (%s, %s, %s)"
-            data_to_insert = (bk_code, bk_name, add_amount)
+            insert_data_query = f"INSERT INTO {five_time_table} (index_code, name, add_amount, add_change_pct) VALUES (%s, %s, %s, %s)"
+            data_to_insert = (bk_code, bk_name, add_amount, add_change_pct)
             InsertData(client, insert_data_query, data_to_insert)
 
-
-            # update data
+            # update concepts
             sql = f"UPDATE {concept_table_name} SET amount = %s, volume = %s, change_pct = %s WHERE index_code = %s"
             data = (amount, volume, pct, bk_code)
             InsertData(client, sql, data)
-
 
         now = datetime.now()  # get current time
         current_time = now.strftime("%H:%M")  # format to HH:MM
