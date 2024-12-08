@@ -129,7 +129,7 @@ if __name__ == "__main__":
     createTable(client, concept_table)
     createTable(client, dfcf_concept_table)
 
-    table_is_empty = False
+    table_is_empty = True
     while True:
         # 每隔 5 分钟，创建一张新的行情表 concept_five_times，该表中的 amount 和 volume 是最近 5 分钟新增的量
         now = datetime.now()  # get current time
@@ -170,9 +170,9 @@ if __name__ == "__main__":
             # get old amount and change_pct
             sql = f"SELECT * FROM {concept_table_name} WHERE index_code = '{bk_code}'"
             cursor.execute(sql)  # 执行SQL命令
-            res = cursor.fetchall()  # 结果只有一行, 即 res[0]
-            add_amount = float(amount) - res[0][2]
-            add_change_pct = pct - float(res[0][4])
+            concept_table_res = cursor.fetchall()  # 结果只有一行, 即 res[0]
+            add_amount = float(amount) - concept_table_res[0][2]
+            add_change_pct = pct - float(concept_table_res[0][4])
 
             # update concept_five_times
             insert_data_query = f"INSERT INTO {five_time_table} (index_code, name, add_amount, add_change_pct) VALUES (%s, %s, %s, %s)"
@@ -187,7 +187,7 @@ if __name__ == "__main__":
         now = datetime.now()  # get current time
         current_time = now.strftime("%H:%M")  # format to HH:MM
         # check current time in [9:25, 10:30]
-        if "09:25" <= current_time <= "10:30":
+        if "09:25" <= current_time <= "11:30":
             # first select the concept of change_pct > 0 order by change_pct then order by amount
             sql = f"SELECT * FROM (SELECT * FROM {concept_table_name} ORDER BY change_pct DESC LIMIT 10) AS top_changes ORDER BY amount DESC"
             cursor.execute(sql)  # 执行SQL命令
@@ -200,9 +200,19 @@ if __name__ == "__main__":
                 amount = fields[2]
                 email_result += fields[1] + "," + str(amount) + "亿, " + str(fields[4]) + "%," + fields[5].strftime('%H:%M') + "\n"
 
+            email_result += "\n"
+            five_time_sql = f"SELECT * FROM (SELECT * FROM {five_time_table} ORDER BY add_amount DESC LIMIT 10) AS top_changes ORDER BY add_change_pct DESC"
+            cursor.execute(five_time_sql)  # 执行SQL命令
+            five_time_res = cursor.fetchall()  # 从执行的查询中获取所有结果
+            for i in range(5):
+                fields = list(five_time_res[i])
+                print(fields)
+                email_result += fields[1] + "," + str(fields[2]) + "亿, " + str(fields[3]) + "%" + "\n"
+
             #send result to qq email
             #print(email_result)
             send_email("program result ", email_result, "1101851805@qq.com")
+            time.sleep(250)
         else:
             print("current time not in 9:25 ~ 10:30, break while")
             break
