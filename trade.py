@@ -129,7 +129,7 @@ if __name__ == "__main__":
     createTable(client, concept_table)
     createTable(client, dfcf_concept_table)
 
-    table_is_empty = True
+    table_is_empty = False
     while True:
         # 每隔 5 分钟，创建一张新的行情表 concept_five_times，该表中的 amount 和 volume 是最近 5 分钟新增的量
         now = datetime.now()  # get current time
@@ -142,9 +142,7 @@ if __name__ == "__main__":
                 index_code VARCHAR(255),
                 name VARCHAR(255),
                 amount FLOAT,
-                volume FLOAT,
                 change_pct DECIMAL(5, 2),
-                trade_time DATETIME,
                 PRIMARY KEY (index_code)
             ) ENGINE = InnoDB;
         """%(five_time_table)
@@ -167,6 +165,23 @@ if __name__ == "__main__":
             amount = f"{float(cur_concept_hq['amount'].iloc[0] / 100000000):.2f}"
             volume = f"{float(cur_concept_hq['volume'].iloc[0] / 100000000):.2f}"
 
+            # old amount
+            sql = f"SELECT * FROM {concept_table_name} WHERE index_code = '{bk_code}'"
+            cursor.execute(sql)  # 执行SQL命令
+            res = cursor.fetchall()  # 从执行的查询中获取所有结果
+            print("add amount: ")
+            add_amount = float(amount) - res[0][2]
+            print(add_amount)
+            # print("add pct:")
+            # add_change_pct = float(cur_concept_hq['change_pct'].iloc[0]) - res[0][3]
+            # print(add_change_pct)
+
+            # update concept_five_times
+            insert_data_query = f"INSERT INTO {five_time_table} (index_code, name, amount) VALUES (%s, %s, %s)"
+            data_to_insert = (bk_code, bk_name, add_amount)
+            InsertData(client, insert_data_query, data_to_insert)
+
+
             # update data
             sql = f"UPDATE {concept_table_name} SET amount=%s, volume=%s WHERE index_code=%s"
             data = (amount, volume, bk_code)
@@ -183,33 +198,11 @@ if __name__ == "__main__":
             res = cursor.fetchall()  # 从执行的查询中获取所有结果
 
             email_result = ""
-            for i in range(3):
+            for i in range(5):
                 fields = list(res[i])
                 print(fields)
                 amount = fields[2]
-                email_result += fields[1] + "," + str(amount) + "亿, " + str(fields[4]) + "%," + fields[5].strftime('%H:%M:%S') + "\n"
-
-            # 获取前 3 个板块, 根据板块获取其中的概念股, 如果某个股大于 8%, 发送消息
-            for idx in range(3):
-                fields = list(res[idx])
-                bk_code = fields[0]
-                #print(bk_code)
-                email_result += "\n" + fields[0] + "\n"
-
-                # 获取该板块所有个股, 并遍历
-                cur_bk_stocks = adata.stock.info.concept_constituent_east(concept_code=bk_code)
-                #print(cur_bk_stocks)
-                stock_list = []
-                #遍历该板块所有个股
-                for stock_idx in range(len(cur_bk_stocks)):
-                    stock_list.append(cur_bk_stocks['stock_code'][stock_idx])
-
-                # 获取板块中所有股票的分时信息, 只显示涨幅大于 8% 的个股:
-                bk_stocks_cur_info = adata.stock.market.list_market_current(code_list=stock_list)
-                #print(bk_stocks_cur_info)
-                for item in range(len(bk_stocks_cur_info)):
-                    if (float(bk_stocks_cur_info['change_pct'][item]) > 8.0 and float(bk_stocks_cur_info['change_pct'][item]) < 10.6):
-                        email_result += str(bk_stocks_cur_info['short_name'][item]) + ", change_pct:" + str(bk_stocks_cur_info['change_pct'][item]) + "\n"
+                email_result += fields[1] + "," + str(amount) + "亿, " + str(fields[4]) + "%," + fields[5].strftime('%H:%M') + "\n"
 
             #send result to qq email
             #print(email_result)
