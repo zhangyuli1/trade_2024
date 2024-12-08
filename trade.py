@@ -160,10 +160,13 @@ if __name__ == "__main__":
         for idx, row in enumerate(hq_res):
             bk_code = row[0]
             bk_name = row[1]
+
             # get concept hangqing
             cur_concept_hq = adata.stock.market.get_market_concept_current_east(index_code = bk_code)
             amount = f"{float(cur_concept_hq['amount'].iloc[0] / 100000000):.2f}"
             volume = f"{float(cur_concept_hq['volume'].iloc[0] / 100000000):.2f}"
+            pct = cur_concept_hq['change_pct'].iloc[0]
+            print(pct)
 
             # old amount
             sql = f"SELECT * FROM {concept_table_name} WHERE index_code = '{bk_code}'"
@@ -174,7 +177,9 @@ if __name__ == "__main__":
             print(add_amount)
             # print("add pct:")
             # add_change_pct = float(cur_concept_hq['change_pct'].iloc[0]) - res[0][3]
-            # print(add_change_pct)
+            before_change_pct = float(cur_concept_hq['change_pct'].iloc[0])
+            print(before_change_pct)
+            print(res[0][4])
 
             # update concept_five_times
             insert_data_query = f"INSERT INTO {five_time_table} (index_code, name, amount) VALUES (%s, %s, %s)"
@@ -183,8 +188,8 @@ if __name__ == "__main__":
 
 
             # update data
-            sql = f"UPDATE {concept_table_name} SET amount=%s, volume=%s WHERE index_code=%s"
-            data = (amount, volume, bk_code)
+            sql = f"UPDATE {concept_table_name} SET amount = %s, volume = %s, change_pct = %s WHERE index_code = %s"
+            data = (amount, volume, pct, bk_code)
             InsertData(client, sql, data)
 
 
