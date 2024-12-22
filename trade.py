@@ -19,7 +19,7 @@ def InsertData(connection, query, data):
     try:
         cursor.execute(query, data)
         connection.commit()
-        #print("Data inserted successfully")
+        print("Data inserted successfully")
     except Error as e:
         print(f"Error: '{e}'")
         connection.rollback()
@@ -27,7 +27,7 @@ def InsertData(connection, query, data):
 def InsertInitData(concept_table, dfcf_concept_table):
     # get all concept
     concept = adata.stock.info.all_concept_code_east()
-    print(concept)
+    #print(concept)
     print("insert data to concept table...")
     # insert data to dfcf concept
     for row in range(454):
@@ -51,8 +51,8 @@ def InsertInitData(concept_table, dfcf_concept_table):
 
 def send_email(subject, body, to_email):
     # 邮件发送者和接收者
-    from_email = "zhangyl927@163.com"  # 替换为你的 163 邮箱
-    password = "GJwf9xM9uANA2N7A"  # 替换为你的 163 邮箱密码
+    from_email = "18101690680@163.com"  # 替换为你的 163 邮箱
+    password = "GPtkWsfBghVKL5af"  # 替换为你的 163 邮箱密码
 
     # 创建邮件对象
     msg = MIMEMultipart()
@@ -73,7 +73,6 @@ def send_email(subject, body, to_email):
         print(f"邮件发送失败: {e}")
     finally:
         server.quit()  # close connect
-
 
 # 获取当前日期
 now = datetime.now()  # get current time
@@ -125,29 +124,47 @@ if __name__ == "__main__":
     # 创建游标
     cursor = client.cursor()
 
-# 每天 9 点 25 自动执行 python 脚本，创建新表
-    createTable(client, concept_table)
-    createTable(client, dfcf_concept_table)
+    now = datetime.now()  # get current time
+    current_time = now.strftime("%H:%M")  # format to HH:MM
+    # check current time in [00:00, 9:25]
+    if "00:00" <= current_time <= "9:25":
+    # 每天 9 点 25 之前创建新表
+        createTable(client, concept_table)
+        createTable(client, dfcf_concept_table)
 
     table_is_empty = True
+    sql = f"SELECT * FROM {concept_table_name}"
+    cursor.execute(sql)  # 执行SQL命令
+    line_res = cursor.fetchall()  # 若结果为空，设置 table_is_empty = True
+    print(len(line_res))
+    if len(line_res) > 0:
+        table_is_empty = False
+        print(table_is_empty)
+
     while True:
         # 每隔 5 分钟，创建一张新的行情表 concept_five_times，该表中的 amount 和 volume 是最近 5 分钟新增的量
         now = datetime.now()  # get current time
-        current_time = now.strftime("%m%d_%H%M")
-        print(current_time)
+        #current_time = now.strftime("%m%d_%H%M")
+        current_time = now.strftime("%H:%M")
+        #print(current_time)
+        if (current_time < "09:25") or ("11:30" <= current_time <= "13:00") or (current_time > "15:00"):
+            #print(current_time)
+            #print("free.......")
+            continue
 
-        five_time_table = "concepts_" + current_time
-        concept_five_times = """
-        CREATE TABLE IF NOT EXISTS %s (
-                index_code VARCHAR(255),
-                name VARCHAR(255),
-                add_amount FLOAT,
-                add_change_pct DECIMAL(5, 2),
-                PRIMARY KEY (index_code)
+        current_time_1 = now.strftime("%m%d_%H%M")
+        if "09:25" <= current_time <= "11:30" or "13:00" <= current_time <= "15:00":
+            five_time_table = "concepts_" + current_time_1
+            concept_five_times = """
+            CREATE TABLE IF NOT EXISTS %s (
+                    index_code VARCHAR(255),
+                    name VARCHAR(255),
+                    add_amount FLOAT,
+                    add_change_pct DECIMAL(5, 2),
+                    PRIMARY KEY (index_code)
             ) ENGINE = InnoDB;
-        """%(five_time_table)
-        createTable(client, concept_five_times)
-
+            """%(five_time_table)
+            createTable(client, concept_five_times)
 
         if table_is_empty:
             InsertInitData(concept_table_name, dfcf_concept_table_name)
@@ -184,17 +201,17 @@ if __name__ == "__main__":
             data = (amount, volume, pct, bk_code)
             InsertData(client, sql, data)
 
-        now = datetime.now()  # get current time
-        current_time = now.strftime("%H:%M")  # format to HH:MM
+        #now = datetime.now()  # get current time
+        #current_time = now.strftime("%H:%M")  # format to HH:MM
         # check current time in [9:25, 10:30]
-        if "09:25" <= current_time <= "11:30":
+        if "09:25" <= current_time <= "11:30" or "13:00" <= current_time <= "15:00":
             # first select the concept of change_pct > 0 order by change_pct then order by amount
             sql = f"SELECT * FROM (SELECT * FROM {concept_table_name} ORDER BY change_pct DESC LIMIT 10) AS top_changes ORDER BY amount DESC"
             cursor.execute(sql)  # 执行SQL命令
             res = cursor.fetchall()  # 从执行的查询中获取所有结果
 
             email_result = ""
-            for i in range(5):
+            for i in range(8):
                 fields = list(res[i])
                 print(fields)
                 amount = fields[2]
@@ -204,7 +221,7 @@ if __name__ == "__main__":
             five_time_sql = f"SELECT * FROM (SELECT * FROM {five_time_table} ORDER BY add_amount DESC LIMIT 10) AS top_changes ORDER BY add_change_pct DESC"
             cursor.execute(five_time_sql)  # 执行SQL命令
             five_time_res = cursor.fetchall()  # 从执行的查询中获取所有结果
-            for i in range(5):
+            for i in range(8):
                 fields = list(five_time_res[i])
                 print(fields)
                 email_result += fields[1] + "," + str(fields[2]) + "亿, " + str(fields[3]) + "%" + "\n"
@@ -212,10 +229,10 @@ if __name__ == "__main__":
             #send result to qq email
             #print(email_result)
             send_email("program result ", email_result, "1101851805@qq.com")
-            time.sleep(250)
         else:
             print("current time not in 9:25 ~ 10:30, break while")
-            break
+            #break
+        time.sleep(250)
 
     # 关闭游标和连接
     cursor.close()
