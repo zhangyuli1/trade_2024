@@ -113,11 +113,15 @@ useless_concept_map = {
     'BK0683': '国企改革',
     'BK0552': '机构重仓',
     'BK0571': '预盈预增',
+    'BK0570': '预亏预减',
     'BK0854': '华为概念',
     'BK0800': '人工智能',
     'BK0568': '深成500',
     'BK0500': 'HS300_',
     'BK0701': '中证500',
+    'BK0549': '深圳特区',
+    'BK0594': '长江三角',
+    'BK1005': '专精特新',
     'BK1050': '昨日涨停_含一字',
     'BK1051': '昨日连板_含一字',
     'BK0816': '昨日连板'
@@ -217,7 +221,7 @@ if __name__ == "__main__":
         # check current time in [9:25, 10:30]
         if "09:25" <= current_time <= "11:30" or "13:00" <= current_time <= "15:00":
             # first select the concept of change_pct > 0 order by change_pct then order by amount
-            sql = f"SELECT * FROM (SELECT * FROM {concept_table_name} ORDER BY change_pct DESC LIMIT 10) AS top_changes ORDER BY amount DESC"
+            sql = f"SELECT * FROM (SELECT * FROM {concept_table_name} ORDER BY amount DESC LIMIT 10) AS top_changes ORDER BY change_pct DESC"
             cursor.execute(sql)  # 执行SQL命令
             res = cursor.fetchall()  # 从执行的查询中获取所有结果
 
