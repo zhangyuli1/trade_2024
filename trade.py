@@ -124,7 +124,8 @@ useless_concept_map = {
     'BK1005': '专精特新',
     'BK1050': '昨日涨停_含一字',
     'BK1051': '昨日连板_含一字',
-    'BK0816': '昨日连板'
+    'BK0816': '昨日连板',
+    'BK1139': '中特估'
 }
 
 if __name__ == "__main__":
@@ -225,14 +226,14 @@ if __name__ == "__main__":
             cursor.execute(sql)  # 执行SQL命令
             res = cursor.fetchall()  # 从执行的查询中获取所有结果
 
-            email_result = ""
+            email_result = "当天成交量排名:\n"
             for i in range(8):
                 fields = list(res[i])
                 print(fields)
                 amount = fields[2]
                 email_result += fields[1] + "," + str(amount) + "亿, " + str(fields[4]) + "%," + fields[5].strftime('%H:%M') + "\n"
 
-            email_result += "\n"
+            email_result += "\n5 分钟增量排名:\n"
             five_time_sql = f"SELECT * FROM (SELECT * FROM {five_time_table} ORDER BY add_amount DESC LIMIT 10) AS top_changes ORDER BY add_change_pct DESC"
             cursor.execute(five_time_sql)  # 执行SQL命令
             five_time_res = cursor.fetchall()  # 从执行的查询中获取所有结果
